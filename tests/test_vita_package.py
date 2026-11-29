@@ -117,3 +117,25 @@ def test_validator_rejects_truncated_psf_tables(tmp_path):
 
     with pytest.raises(validator.PackageValidationError, match="offsets or entry count"):
         validator.validate_package(tmp_path)
+
+
+def psf_with_duplicate_title_ids(title_id):
+    key = b"TITLE_ID\\x00"
+    value = title_id.encode("ascii") + b"\\x00"
+    key_offset = 20 + 16 * 2
+    data_offset = key_offset + len(key) * 2
+    header = b"\\x00PSF" + struct.pack("<IIII", 0x00000101, key_offset, data_offset, 2)
+    entries = (
+        struct.pack("<HHIII", 0, 0x0204, len(value), len(value), 0)
+        + struct.pack("<HHIII", len(key), 0x0204, len(value), len(value), len(value))
+    )
+    return header + entries + key + key + value + value
+
+
+def test_validator_rejects_duplicate_title_id_entries(tmp_path):
+    make_package(tmp_path)
+    (tmp_path / "sce_sys" / "param.sfo").write_bytes(
+        psf_with_duplicate_title_ids(validator.EXPECTED_TITLE_ID)
+    )
+    with pytest.raises(validator.PackageValidationError, match="exactly one TITLE_ID"):
+        validator.validate_package(tmp_path)
