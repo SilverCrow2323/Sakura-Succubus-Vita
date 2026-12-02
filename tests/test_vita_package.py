@@ -160,3 +160,16 @@ def test_validator_rejects_duplicate_title_id_entries(tmp_path):
     )
     with pytest.raises(validator.PackageValidationError, match="exactly one TITLE_ID"):
         validator.validate_package(tmp_path)
+
+
+def test_livearea_filename_rejects_unicode_controls_and_non_nfc():
+    for value in ("bad\u202e.png", "bad\u0085.png", "e\u0301.png", "bad\ud800.png"):
+        with pytest.raises(validator.PackageValidationError, match="plain filename"):
+            validator._single_filename(value, "LiveArea image")
+
+
+def test_livearea_filename_enforces_utf8_byte_and_trailing_character_limits():
+    assert validator._single_filename("a" * 255, "LiveArea image") == "a" * 255
+    for value in ("a" * 256, "trailing.", "trailing ", " leading.png"):
+        with pytest.raises(validator.PackageValidationError, match="plain filename"):
+            validator._single_filename(value, "LiveArea image")
