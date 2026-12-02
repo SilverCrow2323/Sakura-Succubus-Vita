@@ -8,6 +8,7 @@ import re
 import struct
 import zlib
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -79,17 +80,20 @@ def _local_name(tag: str) -> str:
 
 
 def _single_filename(value: str, label: str) -> str:
-    name = (value or "").strip()
+    name = value if isinstance(value, str) else ""
     if (
         not name
+        or name != name.strip()
         or name in {".", ".."}
         or "/" in name
         or "\\" in name
-        or any(ord(char) < 32 or ord(char) == 127 for char in name)
+        or name.endswith((".", " "))
+        or name != unicodedata.normalize("NFC", name)
+        or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in name)
+        or len(name.encode("utf-8")) > 255
     ):
         raise PackageValidationError(f"{label} must be a plain filename")
     return name
-
 
 def _read_title_id(path: Path) -> str:
     try:
