@@ -6,6 +6,7 @@ import argparse
 import json
 import re
 import struct
+import zlib
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -41,19 +42,35 @@ def _safe_regular_file(root: Path, path: Path, label: str) -> Path:
 
 def _png_dimensions(path: Path) -> tuple[int, int]:
     try:
-        header = path.read_bytes()[:24]
+        header = path.read_bytes()[:33]
     except OSError as exc:
         raise PackageValidationError(f"cannot read {path}: {exc}") from exc
     if (
-        len(header) != 24
+        len(header) != 33
         or header[:8] != PNG_SIGNATURE
         or struct.unpack(">I", header[8:12])[0] != 13
         or header[12:16] != b"IHDR"
     ):
         raise PackageValidationError(f"invalid PNG header: {path}")
+    ihdr = header[12:29]
+    expected_crc = struct.unpack(">I", header[29:33])[0]
+    if zlib.crc32(ihdr) & 0xFFFFFFFF != expected_crc:
+        raise PackageValidationError(f"invalid PNG IHDR CRC: {path}")
     width, height = struct.unpack(">II", header[16:24])
-    if width == 0 or height == 0:
-        raise PackageValidationError(f"PNG has zero dimensions: {path}")
+    bit_depth, color_type, compression, filter_method, interlace = header[24:29]
+    valid_depths = {
+        0: {1, 2, 4, 8, 16},
+        2: {8, 16},
+        3: {1, 2, 4, 8},
+        4: {8, 16},
+        6: {8, 16},
+    }
+    if width == 0 or height == 0 or width > 0x7FFFFFFF or height > 0x7FFFFFFF:
+        raise PackageValidationError(f"PNG dimensions are outside the PNG specification: {path}")
+    if color_type not in valid_depths or bit_depth not in valid_depths[color_type]:
+        raise PackageValidationError(f"invalid PNG bit-depth/color-type combination: {path}")
+    if compression != 0 or filter_method != 0 or interlace not in (0, 1):
+        raise PackageValidationError(f"invalid PNG compression/filter/interlace method: {path}")
     return width, height
 
 
