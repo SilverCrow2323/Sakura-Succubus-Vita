@@ -53,3 +53,10 @@ No stable release is declared until the exact app identity, runtime revision and
 - [x] Enforce a 255-byte UTF-8 filename ceiling and reject leading/trailing whitespace or trailing dot/space aliases.
 - [x] Add direct regression coverage for accepted boundary length and malformed Unicode/filename forms.
 - [ ] Install and inspect LiveArea on a physical PS Vita; host validation does not establish shell rendering or gameplay compatibility.
+
+
+## 2026-12-02 — Package root and LiveArea ambiguity regressions
+
+- [x] Add a host regression proving that the validator rejects a symlink used as the package root.
+- [x] Add a host regression proving that duplicate LiveArea image references are rejected rather than resolved by document order.
+- [ ] Re-run package-integrity CI on this PR head; physical Vita installation and LiveArea rendering remain separate release gates.
