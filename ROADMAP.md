@@ -45,3 +45,11 @@ No stable release is declared until the exact app identity, runtime revision and
 - [x] Require the package validator to reject duplicate identity keys rather than silently accepting the first or last value.
 - [ ] Verify the updated package-validation workflow on this PR head.
 - This is host-side structural validation only. VPK installation, LiveArea launch, save behavior, game compatibility and physical PS Vita testing remain unverified; no release version is changed.
+
+
+## 2026-12-02 — LiveArea filename portability
+
+- [x] Reject Unicode control/format/surrogate characters and non-NFC spellings in referenced LiveArea filenames.
+- [x] Enforce a 255-byte UTF-8 filename ceiling and reject leading/trailing whitespace or trailing dot/space aliases.
+- [x] Add direct regression coverage for accepted boundary length and malformed Unicode/filename forms.
+- [ ] Install and inspect LiveArea on a physical PS Vita; host validation does not establish shell rendering or gameplay compatibility.
