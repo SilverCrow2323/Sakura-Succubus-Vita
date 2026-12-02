@@ -1,5 +1,6 @@
 import importlib.util
 import struct
+import zlib
 from pathlib import Path
 
 import pytest
@@ -11,13 +12,15 @@ validator = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(validator)
 
 
-def png(width=1, height=1):
+def png(width=1, height=1, bit_depth=8, color_type=6, interlace=0):
+    ihdr = struct.pack(">II", width, height) + bytes((bit_depth, color_type, 0, 0, interlace))
+    crc = zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF
     return (
         b"\x89PNG\r\n\x1a\n"
         + struct.pack(">I", 13)
         + b"IHDR"
-        + struct.pack(">II", width, height)
-        + b"\x08\x06\x00\x00\x00"
+        + ihdr
+        + struct.pack(">I", crc)
     )
 
 
@@ -116,6 +119,24 @@ def test_validator_rejects_truncated_psf_tables(tmp_path):
     (tmp_path / "sce_sys" / "param.sfo").write_bytes(b"\x00PSF" + b"\x00" * 16)
 
     with pytest.raises(validator.PackageValidationError, match="offsets or entry count"):
+        validator.validate_package(tmp_path)
+
+
+def test_validator_rejects_corrupted_ihdr_crc(tmp_path):
+    make_package(tmp_path)
+    icon = tmp_path / "sce_sys" / "icon0.png"
+    data = bytearray(icon.read_bytes())
+    data[29] ^= 0x01
+    icon.write_bytes(data)
+    with pytest.raises(validator.PackageValidationError, match="IHDR CRC"):
+        validator.validate_package(tmp_path)
+
+
+def test_validator_rejects_invalid_png_color_type_with_valid_crc(tmp_path):
+    make_package(tmp_path)
+    icon = tmp_path / "sce_sys" / "icon0.png"
+    icon.write_bytes(png(color_type=7))
+    with pytest.raises(validator.PackageValidationError, match="bit-depth/color-type"):
         validator.validate_package(tmp_path)
 
 
