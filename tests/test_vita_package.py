@@ -173,3 +173,26 @@ def test_livearea_filename_enforces_utf8_byte_and_trailing_character_limits():
     for value in ("a" * 256, "trailing.", "trailing ", " leading.png"):
         with pytest.raises(validator.PackageValidationError, match="plain filename"):
             validator._single_filename(value, "LiveArea image")
+
+
+def test_validator_rejects_symlinked_package_root(tmp_path):
+    package = tmp_path / "package"
+    make_package(package)
+    alias = tmp_path / "package-alias"
+    alias.symlink_to(package, target_is_directory=True)
+
+    with pytest.raises(validator.PackageValidationError, match="package root"):
+        validator.validate_package(alias)
+
+
+def test_validator_rejects_duplicate_livearea_image_references(tmp_path):
+    make_package(tmp_path)
+    template = tmp_path / "sce_sys" / "livearea" / "contents" / "template.xml"
+    source = template.read_text(encoding="utf-8")
+    template.write_text(
+        source.replace("</livearea>", "<image>second.png</image></livearea>"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(validator.PackageValidationError, match="one image reference"):
+        validator.validate_package(tmp_path)
